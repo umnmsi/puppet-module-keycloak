@@ -74,6 +74,7 @@ The following parameters are available in the `keycloak` class:
 
 * [`manage_install`](#-keycloak--manage_install)
 * [`version`](#-keycloak--version)
+* [`base_url`](#-keycloak--base_url)
 * [`package_url`](#-keycloak--package_url)
 * [`install_dir`](#-keycloak--install_dir)
 * [`java_package_dependencies`](#-keycloak--java_package_dependencies)
@@ -126,7 +127,7 @@ The following parameters are available in the `keycloak` class:
 * [`truststore`](#-keycloak--truststore)
 * [`truststore_hosts`](#-keycloak--truststore_hosts)
 * [`truststore_password`](#-keycloak--truststore_password)
-* [`proxy`](#-keycloak--proxy)
+* [`proxy_headers`](#-keycloak--proxy_headers)
 * [`realms`](#-keycloak--realms)
 * [`realms_merge`](#-keycloak--realms_merge)
 * [`oidc_client_scopes`](#-keycloak--oidc_client_scopes)
@@ -152,6 +153,8 @@ The following parameters are available in the `keycloak` class:
 * [`ldap_mappers_merge`](#-keycloak--ldap_mappers_merge)
 * [`ldap_user_providers`](#-keycloak--ldap_user_providers)
 * [`ldap_user_providers_merge`](#-keycloak--ldap_user_providers_merge)
+* [`role_mappings`](#-keycloak--role_mappings)
+* [`role_mapping_merge`](#-keycloak--role_mapping_merge)
 * [`with_sssd_support`](#-keycloak--with_sssd_support)
 * [`libunix_dbus_java_source`](#-keycloak--libunix_dbus_java_source)
 * [`install_libunix_dbus_java_build_dependencies`](#-keycloak--install_libunix_dbus_java_build_dependencies)
@@ -181,11 +184,20 @@ Default value: `true`
 
 ##### <a name="-keycloak--version"></a>`version`
 
-Data type: `String`
+Data type: `String[1]`
 
 Version of Keycloak to install and manage.
 
-Default value: `'25.0.1'`
+Default value: `'26.5.2'`
+
+##### <a name="-keycloak--base_url"></a>`base_url`
+
+Data type: `Variant[Stdlib::HTTPUrl, Stdlib::HTTPSUrl]`
+
+Base URL of the Keycloak download
+Default refers to github.com and based on version.
+
+Default value: `'https://github.com/keycloak/keycloak/releases/download'`
 
 ##### <a name="-keycloak--package_url"></a>`package_url`
 
@@ -338,7 +350,7 @@ Data type: `Array`
 
 The files to ignore when unmanaged files are purged from the configuration directory
 
-Default value: `['cache-ispn.xml', 'README.md', 'truststore.jks']`
+Default value: `['cache-ispn.xml', 'README.md', 'truststore.jks', 'kcadm.config']`
 
 ##### <a name="-keycloak--configs"></a>`configs`
 
@@ -623,13 +635,13 @@ Default is `keycloak`.
 
 Default value: `'keycloak'`
 
-##### <a name="-keycloak--proxy"></a>`proxy`
+##### <a name="-keycloak--proxy_headers"></a>`proxy_headers`
 
-Data type: `Enum['edge','reencrypt','passthrough','none']`
+Data type: `Optional[Enum['forwarded','xforwarded']]`
 
-Type of proxy to use for Keycloak
+How to handle proxy headers
 
-Default value: `'none'`
+Default value: `undef`
 
 ##### <a name="-keycloak--realms"></a>`realms`
 
@@ -831,6 +843,22 @@ Default value: `{}`
 Data type: `Boolean`
 
 Boolean that sets if `ldap_user_providers` should be merged from Hiera.
+
+Default value: `false`
+
+##### <a name="-keycloak--role_mappings"></a>`role_mappings`
+
+Data type: `Hash`
+
+Hash that is used to define keycloak_role_mapping resources.
+
+Default value: `{}`
+
+##### <a name="-keycloak--role_mapping_merge"></a>`role_mapping_merge`
+
+Data type: `Boolean`
+
+Boolean that sets if `role_mappings` should be merged from Hiera.
 
 Default value: `false`
 
@@ -1126,6 +1154,8 @@ The following parameters are available in the `keycloak::freeipa_user_provider` 
 * [`users_dn`](#-keycloak--freeipa_user_provider--users_dn)
 * [`priority`](#-keycloak--freeipa_user_provider--priority)
 * [`ldaps`](#-keycloak--freeipa_user_provider--ldaps)
+* [`enabled`](#-keycloak--freeipa_user_provider--enabled)
+* [`trust_email`](#-keycloak--freeipa_user_provider--trust_email)
 * [`full_sync_period`](#-keycloak--freeipa_user_provider--full_sync_period)
 * [`changed_sync_period`](#-keycloak--freeipa_user_provider--changed_sync_period)
 
@@ -1190,6 +1220,22 @@ Default value: `10`
 Data type: `Boolean`
 
 Use LDAPS protocol instead of LDAP
+
+Default value: `false`
+
+##### <a name="-keycloak--freeipa_user_provider--enabled"></a>`enabled`
+
+Data type: `Boolean`
+
+Enable or disable the user provider without removing it
+
+Default value: `true`
+
+##### <a name="-keycloak--freeipa_user_provider--trust_email"></a>`trust_email`
+
+Data type: `Boolean`
+
+Trust email addresses from FreeIPA as verified (trustEmail)
 
 Default value: `false`
 
@@ -1453,6 +1499,8 @@ keycloak_api { 'keycloak'
 The following parameters are available in the `keycloak_api` type.
 
 * [`install_dir`](#-keycloak_api--install_dir)
+* [`keycloak_group`](#-keycloak_api--keycloak_group)
+* [`keycloak_user`](#-keycloak_api--keycloak_user)
 * [`name`](#-keycloak_api--name)
 * [`password`](#-keycloak_api--password)
 * [`realm`](#-keycloak_api--realm)
@@ -1465,6 +1513,18 @@ The following parameters are available in the `keycloak_api` type.
 Install location of Keycloak
 
 Default value: `/opt/keycloak`
+
+##### <a name="-keycloak_api--keycloak_group"></a>`keycloak_group`
+
+Keycloak group
+
+Default value: `keycloak`
+
+##### <a name="-keycloak_api--keycloak_user"></a>`keycloak_user`
+
+Keycloak user
+
+Default value: `keycloak`
 
 ##### <a name="-keycloak_api--name"></a>`name`
 
@@ -1537,6 +1597,10 @@ access.token.lifespan
 
 adminUrl
 
+##### `attributes`
+
+Keycloak client attributes map as described by ClientRepresentation attributes
+
 ##### `authorization_services_enabled`
 
 Valid values: `true`, `false`
@@ -1544,6 +1608,14 @@ Valid values: `true`, `false`
 authorizationServicesEnabled
 
 Default value: `false`
+
+##### `backchannel_logout_revoke_offline_tokens`
+
+backchannel.logout.revoke.offline.tokens
+
+##### `backchannel_logout_session_required`
+
+backchannel.logout.session.required
 
 ##### `backchannel_logout_url`
 
@@ -1637,6 +1709,14 @@ optionalClientScopes
 
 Default value: `[]`
 
+##### `pkce_code_challenge_method`
+
+Valid values: `S256`, `plain`, `absent`
+
+PKCE Code Challenge Method for OAuth 2.0 flows
+
+Default value: `absent`
+
 ##### `protocol`
 
 Valid values: `openid-connect`, `saml`
@@ -1680,6 +1760,10 @@ saml_assertion_consumer_url_post
 ##### `saml_assertion_signature`
 
 saml.assertion.signature
+
+##### `saml_client_signature`
+
+saml.client.signature
 
 ##### `saml_encrypt`
 
@@ -1787,6 +1871,12 @@ Valid values: `true`, `false`
 
 access.token.claim. Default to `true` for `protocol` `openid-connect`.
 
+##### `aggregate_attrs`
+
+Valid values: `true`, `false`
+
+aggregate.attrs
+
 ##### `attribute_name`
 
 attribute.name Default to `resource_name` for `type` `saml-user-property-mapper`.
@@ -1826,6 +1916,12 @@ id.token.claim. Default to `true` for `protocol` `openid-connect`.
 ##### `included_client_audience`
 
 included.client.audience Required for `type` of `oidc-audience-mapper`
+
+##### `introspection_token_claim`
+
+Valid values: `true`, `false`
+
+introspection.token.claim.
 
 ##### `json_type_label`
 
@@ -1950,6 +2046,12 @@ Valid values: `present`, `absent`
 The basic property that the resource should be in.
 
 Default value: `present`
+
+##### `include_in_token_scope`
+
+Valid values: `true`, `false`
+
+include.in.token.scope
 
 ##### `protocol`
 
@@ -2126,7 +2228,7 @@ execution priority, only applied to top_level=false, required for top_level=fals
 
 ##### `requirement`
 
-Valid values: `DISABLED`, `ALTERNATIVE`, `REQUIRED`, `CONDITIONAL`, `disabled`, `alternative`, `required`, `conditional`
+Valid values: `DISABLED`, `ALTERNATIVE`, `REQUIRED`, `CONDITIONAL`, `disabled`, `alternative`, `required`
 
 requirement, only applied to top_level=false and defaults to DISABLED
 
@@ -2275,7 +2377,7 @@ execution priority
 
 ##### `requirement`
 
-Valid values: `DISABLED`, `ALTERNATIVE`, `REQUIRED`, `CONDITIONAL`, `disabled`, `alternative`, `required`, `conditional`
+Valid values: `DISABLED`, `ALTERNATIVE`, `REQUIRED`, `CONDITIONAL`, `disabled`, `alternative`, `required`
 
 requirement
 
@@ -2406,7 +2508,9 @@ clientId
 
 ##### `client_secret`
 
-clientSecret
+clientSecret.
+Puppet has no way to check current value and will therefore emit a warning
+which can be suppressed by setting no_client_secret_warning to true
 
 ##### `default_scope`
 
@@ -2454,11 +2558,11 @@ forwardParameters
 
 guiOrder
 
-##### `hide_on_login_page`
+##### `hide_on_login`
 
 Valid values: `true`, `false`
 
-hideOnLoginPage
+hideOnLogin
 
 Default value: `false`
 
@@ -2542,8 +2646,6 @@ Valid values: `on`, `off`
 
 updateProfileFirstLoginMode
 
-Default value: `on`
-
 ##### `use_jwks_url`
 
 Valid values: `true`, `false`
@@ -2571,6 +2673,7 @@ The following parameters are available in the `keycloak_identity_provider` type.
 * [`alias`](#-keycloak_identity_provider--alias)
 * [`internal_id`](#-keycloak_identity_provider--internal_id)
 * [`name`](#-keycloak_identity_provider--name)
+* [`no_client_secret_warning`](#-keycloak_identity_provider--no_client_secret_warning)
 * [`provider`](#-keycloak_identity_provider--provider)
 * [`provider_id`](#-keycloak_identity_provider--provider_id)
 * [`realm`](#-keycloak_identity_provider--realm)
@@ -2588,6 +2691,14 @@ internalId. Defaults to "`alias`-`realm`"
 namevar
 
 The identity provider name
+
+##### <a name="-keycloak_identity_provider--no_client_secret_warning"></a>`no_client_secret_warning`
+
+Valid values: `true`, `false`, `yes`, `no`
+
+set this to true, to not display the puppet warning that we cannot ensure the client_secret
+
+Default value: `false`
 
 ##### <a name="-keycloak_identity_provider--provider"></a>`provider`
 
@@ -2750,7 +2861,7 @@ user.model.attribute
 
 ##### `user_roles_retrieve_strategy`
 
-Valid values: `LOAD_GROUPS_BY_MEMBER_ATTRIBUTE`, `GET_GROUPS_FROM_USER_MEMBEROF_ATTRIBUTE`, `LOAD_GROUPS_BY_MEMBER_ATTRIBUTE_RECURSIVELY`, `LOAD_ROLES_BY_MEMBER_ATTRIBUTE`, `GET_ROLES_FROM_USER_MEMBEROF_ATTRIBUTE`, `LOAD_ROLES_BY_MEMBER_ATTRIBUTE_RECURSIVELY`
+Valid values: `LOAD_GROUPS_BY_MEMBER_ATTRIBUTE`, `GET_GROUPS_FROM_USER_MEMBEROF_ATTRIBUTE`, `LOAD_GROUPS_BY_MEMBER_ATTRIBUTE_RECURSIVELY`, `LOAD_ROLES_BY_MEMBER_ATTRIBUTE`, `GET_ROLES_FROM_USER_MEMBEROF_ATTRIBUTE`
 
 user.roles.retrieve.strategy, only for `type` of `group-ldap-mapper` and `role-ldap-mapper`
 
@@ -2856,7 +2967,9 @@ Default value: `1000`
 
 ##### `bind_credential`
 
-bindCredential
+bindCredential.
+Puppet has no way to check current value and will therefore emit a warning
+which can be suppressed by setting no_bind_credential_warning to true
 
 ##### `bind_dn`
 
@@ -3022,6 +3135,7 @@ The following parameters are available in the `keycloak_ldap_user_provider` type
 
 * [`id`](#-keycloak_ldap_user_provider--id)
 * [`name`](#-keycloak_ldap_user_provider--name)
+* [`no_bind_credential_warning`](#-keycloak_ldap_user_provider--no_bind_credential_warning)
 * [`provider`](#-keycloak_ldap_user_provider--provider)
 * [`realm`](#-keycloak_ldap_user_provider--realm)
 * [`resource_name`](#-keycloak_ldap_user_provider--resource_name)
@@ -3035,6 +3149,14 @@ Id
 namevar
 
 The LDAP user provider name
+
+##### <a name="-keycloak_ldap_user_provider--no_bind_credential_warning"></a>`no_bind_credential_warning`
+
+Valid values: `true`, `false`, `yes`, `no`
+
+set this to true, to not display the puppet warning that we cannot ensure the smtp_server_password
+
+Default value: `false`
 
 ##### <a name="-keycloak_ldap_user_provider--provider"></a>`provider`
 
@@ -3074,6 +3196,12 @@ Valid values: `true`, `false`
 
 access.token.claim. Default to `true` for `protocol` `openid-connect`.
 
+##### `aggregate_attrs`
+
+Valid values: `true`, `false`
+
+aggregate.attrs
+
 ##### `attribute_name`
 
 attribute.name Default to `resource_name` for `type` `saml-user-property-mapper`.
@@ -3085,6 +3213,14 @@ attribute.nameformat
 ##### `claim_name`
 
 claim.name
+
+##### `custom_config`
+
+custom configuration data for `custom` protocolMapper type
+
+##### `custom_type`
+
+custom protocolMapper type
 
 ##### `ensure`
 
@@ -3114,9 +3250,21 @@ id.token.claim. Default to `true` for `protocol` `openid-connect`.
 
 included.client.audience Required for `type` of `oidc-audience-mapper`
 
+##### `introspection_token_claim`
+
+Valid values: `true`, `false`
+
+introspection.token.claim.
+
 ##### `json_type_label`
 
 json.type.label. Default to `String` for `type` `oidc-usermodel-property-mapper` and `oidc-group-membership-mapper`.
+
+##### `multivalued`
+
+Valid values: `true`, `false`
+
+multivalued
 
 ##### `protocol`
 
@@ -3183,7 +3331,7 @@ The protocol mapper name. Defaults to `name`.
 
 ##### <a name="-keycloak_protocol_mapper--type"></a>`type`
 
-Valid values: `oidc-usermodel-property-mapper`, `oidc-usermodel-attribute-mapper`, `oidc-full-name-mapper`, `oidc-group-membership-mapper`, `oidc-audience-mapper`, `saml-group-membership-mapper`, `saml-user-property-mapper`, `saml-user-attribute-mapper`, `saml-role-list-mapper`
+Valid values: `oidc-usermodel-property-mapper`, `oidc-usermodel-attribute-mapper`, `oidc-full-name-mapper`, `oidc-group-membership-mapper`, `oidc-audience-mapper`, `saml-group-membership-mapper`, `saml-user-property-mapper`, `saml-user-attribute-mapper`, `saml-role-list-mapper`, `%r{script-.+}`
 
 protocolMapper.
 
@@ -3579,7 +3727,9 @@ smtpServer host
 
 ##### `smtp_server_password`
 
-smtpServer password
+smtpServer password.
+Puppet has no way to check current value and will therefore emit a warning
+which can be suppressed by setting no_password_warning to true
 
 ##### `smtp_server_port`
 
@@ -3818,6 +3968,7 @@ The following parameters are available in the `keycloak_realm` type.
 * [`id`](#-keycloak_realm--id)
 * [`manage_roles`](#-keycloak_realm--manage_roles)
 * [`name`](#-keycloak_realm--name)
+* [`no_password_warning`](#-keycloak_realm--no_password_warning)
 * [`provider`](#-keycloak_realm--provider)
 
 ##### <a name="-keycloak_realm--id"></a>`id`
@@ -3838,6 +3989,14 @@ namevar
 
 The realm name
 
+##### <a name="-keycloak_realm--no_password_warning"></a>`no_password_warning`
+
+Valid values: `true`, `false`, `yes`, `no`
+
+set this to true, to not display the puppet warning that we cannot ensure the smtp_server_password
+
+Default value: `false`
+
 ##### <a name="-keycloak_realm--provider"></a>`provider`
 
 The specific backend to use for this `keycloak_realm` resource. You will seldom need to specify this --- Puppet will
@@ -3854,7 +4013,6 @@ Manage Keycloak required actions
 ```puppet
 keycloak_required_action { 'webauthn-register on master':
   ensure       => present,
-  alias        => 'webauthn-register',
   provider_id  => 'webauthn-register',
   display_name => 'Webauthn Register',
   default      => true,
@@ -3916,15 +4074,10 @@ Required action priority
 
 The following parameters are available in the `keycloak_required_action` type.
 
-* [`alias`](#-keycloak_required_action--alias)
 * [`name`](#-keycloak_required_action--name)
 * [`provider`](#-keycloak_required_action--provider)
 * [`provider_id`](#-keycloak_required_action--provider_id)
 * [`realm`](#-keycloak_required_action--realm)
-
-##### <a name="-keycloak_required_action--alias"></a>`alias`
-
-Alias.
 
 ##### <a name="-keycloak_required_action--name"></a>`name`
 
@@ -3939,7 +4092,7 @@ Puppet will usually discover the appropriate provider for your platform.
 
 ##### <a name="-keycloak_required_action--provider_id"></a>`provider_id`
 
-providerId of the required action. Default to `alias`
+providerId of the required action.
 
 ##### <a name="-keycloak_required_action--realm"></a>`realm`
 
@@ -4201,6 +4354,10 @@ Struct[{
     Optional['db-url-port'] => Stdlib::Port,
     Optional['db-url-properties'] => String[1],
     Optional['db-username'] => String[1],
+    # Hidden option
+    Optional['db-dialect'] => String[1],
+    Optional['event-metrics-user-enabled'] => Boolean,
+    Optional['event-metrics-user-events'] => Array[String[1]],
     Optional['transaction-xa-enabled'] => Boolean,
     Optional['features'] => Array[String[1]],
     Optional['features-disabled'] => Array[String[1]],
@@ -4227,34 +4384,37 @@ Struct[{
     Optional['https-trust-store-file'] => Stdlib::Absolutepath,
     Optional['https-trust-store-password'] => Variant[String[1], Sensitive],
     Optional['https-trust-store-type'] => String[1],
+    Optional['http-management-port'] => Stdlib::Port,
+    Optional['http-management-relative-path'] => String[1],
+    Optional['https-management-certificate-file'] => Stdlib::Absolutepath,
+    Optional['https-management-certificate-key-file'] => Stdlib::Absolutepath,
+    Optional['https-management-client-auth'] => Enum['none','request','required'],
+    Optional['https-management-key-store-file'] => Stdlib::Absolutepath,
+    Optional['https-management-key-store-password'] => Variant[String[1], Sensitive],
     Optional['health-enabled'] => Boolean,
     Optional['config-keystore'] => String[1],
     Optional['config-keystore-password'] => Variant[String[1], Sensitive],
     Optional['config-keystore-type'] => Enum['PKCS12'],
     Optional['metrics-enabled'] => Boolean,
-    Optional['proxy'] => Enum['edge','reencrypt','passthrough','none'],
     Optional['proxy-headers'] => Enum['forwarded', 'xforwarded'],
+    Optional['proxy-protocol-enabled'] => Boolean,
+    Optional['proxy-trusted-addresses'] => Array[Stdlib::IP::Address],
     Optional['vault'] => Enum['file','keystore'],
     Optional['vault-dir'] => Stdlib::Absolutepath,
     Optional['vault-file'] => Stdlib::Absolutepath,
     Optional['vault-pass'] => Variant[String[1], Sensitive],
     Optional['vault-type'] => Enum['PKCS12'],
-    Optional['log'] => Array[Enum['console','file','gelf']],
+    Optional['log'] => Array[Enum['console','file','syslog']],
     Optional['log-console-color'] => Boolean,
     Optional['log-console-format'] => String[1],
     Optional['log-console-output'] => Enum['default','json'],
     Optional['log-file'] => String[1],
     Optional['log-file-format'] => String[1],
     Optional['log-file-output'] => Enum['default','json'],
-    Optional['log-gelf-facility'] => String[1],
-    Optional['log-gelf-host'] => Stdlib::Host,
-    Optional['log-gelf-include-location'] => Boolean,
-    Optional['log-gelf-include-message-parameters'] => Boolean,
-    Optional['log-gelf-include-stack-trace'] => Boolean,
-    Optional['log-gelf-level'] => String[1],
-    Optional['log-gelf-max-message-size'] => Integer,
-    Optional['log-gelf-port'] => Stdlib::Port,
-    Optional['log-gelf-timestamp-format'] => String[1],
+    Optional['log-syslog-protocol'] => Enum['tcp','udp','ssl-tcp'],
+    Optional['log-syslog-endpoint'] => String[1],
+    Optional['log-syslog-format'] => String[1],
+    Optional['log-syslog-output'] => Enum['json','default'],
     Optional['log-level'] => String[1],
     Optional['tls-hostname-verifier'] => Enum['ANY','WILDCARD','STRICT'],
     Optional['truststore-paths'] => Array[String[1]],

@@ -175,6 +175,11 @@ Manage Keycloak protocol mappers
     end
   end
 
+  newproperty(:introspection_token_claim, boolean: true) do
+    desc 'introspection.token.claim.'
+    newvalues(:true, :false)
+  end
+
   newproperty(:attribute_nameformat) do
     desc 'attribute.nameformat'
     validate do |v|
@@ -208,6 +213,11 @@ Manage Keycloak protocol mappers
     newvalues(:true, :false)
   end
 
+  newproperty(:aggregate_attrs, boolean: true) do
+    desc 'aggregate.attrs'
+    newvalues(:true, :false)
+  end
+
   newproperty(:included_client_audience) do
     desc 'included.client.audience Required for `type` of `oidc-audience-mapper`'
   end
@@ -232,15 +242,15 @@ Manage Keycloak protocol mappers
           [:name],
           [:resource_name],
           [:client],
-          [:realm]
-        ]
+          [:realm],
+        ],
       ],
       [
         %r{(.*)},
         [
-          [:name]
-        ]
-      ]
+          [:name],
+        ],
+      ],
     ]
   end
 
@@ -250,7 +260,7 @@ Manage Keycloak protocol mappers
       'oidc-usermodel-property-mapper',
       'oidc-full-name-mapper',
       'oidc-group-membership-mapper',
-      'oidc-audience-mapper'
+      'oidc-audience-mapper',
     ]
     if self[:protocol] == 'openid-connect' && !oidc_types.include?(self[:type]) && self[:type] !~ %r{script-.+}
       raise Puppet::Error, "type #{self[:type]} is not valid for protocol openid-connect"

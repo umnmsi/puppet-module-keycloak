@@ -62,6 +62,11 @@ Manage Keycloak client scopes
     munge { |v| v }
   end
 
+  newproperty(:include_in_token_scope, boolean: true) do
+    desc 'include.in.token.scope'
+    newvalues(:true, :false)
+  end
+
   def self.title_patterns
     [
       [
@@ -69,15 +74,15 @@ Manage Keycloak client scopes
         [
           [:name],
           [:resource_name],
-          [:realm]
-        ]
+          [:realm],
+        ],
       ],
       [
         %r{(.*)},
         [
-          [:name]
-        ]
-      ]
+          [:name],
+        ],
+      ],
     ]
   end
 end

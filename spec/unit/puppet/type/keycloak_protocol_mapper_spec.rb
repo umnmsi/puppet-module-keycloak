@@ -7,7 +7,7 @@ describe Puppet::Type.type(:keycloak_protocol_mapper) do
     {
       name: 'foo',
       realm: 'test',
-      client_scope: 'oidc'
+      client_scope: 'oidc',
     }
   end
   let(:config) do
@@ -251,12 +251,42 @@ describe Puppet::Type.type(:keycloak_protocol_mapper) do
     }.to raise_error(%r{foo})
   end
 
+  it 'defaults for introspection_token_claim' do
+    expect(resource[:introspection_token_claim]).to be_nil
+  end
+
+  it 'does not default introspection_token_claim for saml' do
+    config[:protocol] = 'saml'
+    expect(resource[:introspection_token_claim]).to be_nil
+  end
+
+  it 'accepts true for introspection_token_claim' do
+    config[:introspection_token_claim] = true
+    expect(resource[:introspection_token_claim]).to eq(:true)
+    config[:introspection_token_claim] = 'true'
+    expect(resource[:introspection_token_claim]).to eq(:true)
+  end
+
+  it 'accepts false for introspection_token_claim' do
+    config[:introspection_token_claim] = false
+    expect(resource[:introspection_token_claim]).to eq(:false)
+    config[:introspection_token_claim] = 'false'
+    expect(resource[:introspection_token_claim]).to eq(:false)
+  end
+
+  it 'does not accept strings for introspection_token_claim' do
+    config[:introspection_token_claim] = 'foo'
+    expect {
+      resource
+    }.to raise_error(%r{foo})
+  end
+
   defaults = {}
 
   describe 'basic properties' do
     # Test basic properties
     [
-      :claim_name
+      :claim_name,
     ].each do |p|
       it "accepts a #{p}" do
         config[p] = 'foo'
@@ -339,6 +369,48 @@ describe Puppet::Type.type(:keycloak_protocol_mapper) do
     config[:type] = 'oidc-audience-mapper'
     config[:included_client_audience] = 'foo'
     expect(resource[:included_client_audience]).to eq('foo')
+  end
+
+  it 'accepts value for multivalued' do
+    config[:multivalued] = false
+    expect(resource[:multivalued]).to eq(:false)
+  end
+
+  it 'accepts value for multivalued string' do
+    config[:multivalued] = 'false'
+    expect(resource[:multivalued]).to eq(:false)
+  end
+
+  it 'has default for multivalued' do
+    expect(resource[:multivalued]).to be_nil
+  end
+
+  it 'does not accept invalid value for multivalued' do
+    config[:multivalued] = 'foo'
+    expect {
+      resource
+    }.to raise_error(%r{foo})
+  end
+
+  it 'accepts value for aggregate_attrs' do
+    config[:aggregate_attrs] = false
+    expect(resource[:aggregate_attrs]).to eq(:false)
+  end
+
+  it 'accepts value for aggregate_attrs string' do
+    config[:aggregate_attrs] = 'false'
+    expect(resource[:aggregate_attrs]).to eq(:false)
+  end
+
+  it 'has default for aggregate_attrs' do
+    expect(resource[:aggregate_attrs]).to be_nil
+  end
+
+  it 'does not accept invalid value for aggregate_attrs' do
+    config[:aggregate_attrs] = 'foo'
+    expect {
+      resource
+    }.to raise_error(%r{foo})
   end
 
   it 'accepts script' do

@@ -12,16 +12,20 @@ Puppet::Type.type(:keycloak_client).provide(:kcadm, parent: Puppet::Provider::Ke
       :login_theme,
       :access_token_lifespan,
       :backchannel_logout_url,
+      :backchannel_logout_session_required,
+      :backchannel_logout_revoke_offline_tokens,
       :saml_name_id_format,
       :saml_artifact_binding_url,
       :saml_single_logout_service_url_redirect,
       :saml_assertion_consumer_url_post,
       :saml_encrypt,
       :saml_assertion_signature,
+      :saml_client_signature,
       :saml_signing_certificate,
       :saml_encryption_certificate,
       :saml_signing_private_key,
-      :post_logout_redirect_uris
+      :pkce_code_challenge_method,
+      :post_logout_redirect_uris,
     ]
   end
 
@@ -29,19 +33,23 @@ Puppet::Type.type(:keycloak_client).provide(:kcadm, parent: Puppet::Provider::Ke
     [
       :access_token_lifespan,
       :backchannel_logout_url,
+      :backchannel_logout_session_required,
+      :backchannel_logout_revoke_offline_tokens,
       :saml_encrypt,
       :saml_assertion_signature,
+      :saml_client_signature,
       :saml_signing_certificate,
       :saml_encryption_certificate,
       :saml_signing_private_key,
-      :post_logout_redirect_uris
+      :pkce_code_challenge_method,
+      :post_logout_redirect_uris,
     ]
   end
 
   def self.auth_flow_properties
     {
       browser_flow: 'browser',
-      direct_grant_flow: 'direct_grant'
+      direct_grant_flow: 'direct_grant',
     }
   end
 
@@ -77,6 +85,47 @@ Puppet::Type.type(:keycloak_client).provide(:kcadm, parent: Puppet::Provider::Ke
     self.class.get_client_roles(*args)
   end
 
+  def self.builtin_client_ids
+    ['account', 'account-console', 'admin-cli', 'broker', 'realm-management', 'security-admin-console']
+  end
+
+  # Built-in clients are never managed by this module, so skip the extra kcadm
+  # call needed to read their secret. Keycloak does not flag built-in clients
+  # the way it flags built-in flows, so this is a heuristic: the clients Keycloak
+  # creates in every realm use an i18n placeholder as their display name, eg.
+  # `${client_account}`, and the management client of a realm is bearer only and
+  # named after the realm, eg. `test-realm` / `test Realm`.
+  #
+  # If the heuristic fails to recognize a built-in, that only results in an
+  # unnecessary kcadm call. If it mistakes a managed client for a built-in, its
+  # secret is not read and Puppet unnecessarily rewrites the secret on every
+  # run.
+  def self.builtin_client?(client)
+    name = client['name'].to_s
+    return true if builtin_client_ids.include?(client['clientId']) && name.start_with?('${client_')
+
+    client['bearerOnly'] == true && name.end_with?(' Realm') && client['clientId'].to_s.end_with?('-realm')
+  end
+
+  def self.client_secret(realm, client)
+    return nil unless client['clientAuthenticatorType'] == 'client-secret'
+    return nil if builtin_client?(client)
+
+    begin
+      secret_output = kcadm('get', "clients/#{client['id']}/client-secret", realm)
+    rescue StandardError
+      Puppet.debug("Unable to get clients/#{client['id']}/client-secret")
+      secret_output = '{}'
+    end
+    begin
+      secret_data = JSON.parse(secret_output)
+    rescue JSON::ParserError
+      Puppet.warning("Unable to parse output from kcadm get clients/#{client['id']}/client-secret")
+      return nil
+    end
+    secret_data['value']
+  end
+
   def self.instances
     clients = []
     realms.each do |realm|
@@ -90,21 +139,7 @@ Puppet::Type.type(:keycloak_client).provide(:kcadm, parent: Puppet::Provider::Ke
       end
 
       data.each do |d|
-        # avoid built-in clients
-        if d.key?('clientAuthenticatorType') &&
-           d['clientAuthenticatorType'] == 'client-secret' &&
-           (!d.key?('name') || d['name'] == '')
-          begin
-            secret_output = kcadm('get', "clients/#{d['id']}/client-secret", realm)
-          rescue StandardError
-            Puppet.debug("Unable to get clients/#{d['id']}/client-secret")
-            secret_output = '{}'
-          end
-          secret_data = JSON.parse(secret_output)
-          secret = secret_data['value']
-        else
-          secret = nil
-        end
+        secret = client_secret(realm, d)
         client = {}
         client[:ensure] = :present
         client[:id] = d['id']
@@ -119,7 +154,9 @@ Puppet::Type.type(:keycloak_client).provide(:kcadm, parent: Puppet::Provider::Ke
           key = property.to_s
           attributes = d['attributes'] || {}
           auth_flows = d['authenticationFlowBindingOverrides'] || {}
-          if property == :secret
+          if property == :attributes
+            value = attributes
+          elsif property == :secret
             value = secret
           elsif d.key?(camel_key)
             value = d[camel_key]
@@ -214,15 +251,15 @@ Puppet::Type.type(:keycloak_client).provide(:kcadm, parent: Puppet::Provider::Ke
       value = convert_property_value(resource[property.to_sym])
       next if value == 'absent' || value == :absent || value.nil?
 
-      if attributes_properties.include?(property)
-        unless data.key?(:attributes)
-          data[:attributes] = {}
-        end
+      if property == :attributes
+        data[:attributes] ||= {}
+        data[:attributes].merge!(value)
+        next
+      elsif attributes_properties.include?(property)
+        data[:attributes] ||= {}
         data[:attributes][attribute_key(property)] = value
       elsif auth_flow_properties.include?(property)
-        unless data.key?(:authenticationFlowBindingOverrides)
-          data[:authenticationFlowBindingOverrides] = {}
-        end
+        data[:authenticationFlowBindingOverrides] ||= {}
         flow_id = flow_ids[value]
         data[:authenticationFlowBindingOverrides][auth_flow_properties[property]] = flow_id
       else
@@ -240,6 +277,12 @@ Puppet::Type.type(:keycloak_client).provide(:kcadm, parent: Puppet::Provider::Ke
       end
       output = kcadm('create', 'clients', resource[:realm], t.path)
       Puppet.debug("create client output: #{output}")
+      # The saml.signing.private.key is not getting created on create so have to update after create
+      if resource[:saml_signing_private_key]
+        @property_hash[:id] = resource[:id]
+        @property_flush[:saml_signing_private_key] = resource[:saml_signing_private_key]
+        flush
+      end
     rescue Puppet::ExecutionFailure => e
       raise Puppet::Error, "kcadm create client failed\nError message: #{e.message}"
     end
@@ -365,10 +408,11 @@ Puppet::Type.type(:keycloak_client).provide(:kcadm, parent: Puppet::Provider::Ke
 
         value = convert_property_value(@property_flush[property.to_sym])
         value = nil if value.to_s == 'absent'
-        if attributes_properties.include?(property)
-          unless data.key?(:attributes)
-            data[:attributes] = {}
-          end
+        if property == :attributes
+          data[:attributes] ||= {}
+          data[:attributes].merge!(value)
+        elsif attributes_properties.include?(property)
+          data[:attributes] ||= {}
           data[:attributes][attribute_key(property)] = value
         elsif auth_flow_properties.include?(property)
           flow_id = value.nil? ? nil : flow_ids[value]

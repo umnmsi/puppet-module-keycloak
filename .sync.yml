@@ -2,40 +2,40 @@
 Rakefile:
   changelog_since_tag: v7.0.0
 .github/workflows/ci.yaml:
-  unit_name: Puppet ${{ matrix.puppet }} (Ruby ${{ matrix.ruby }} fixtures=${{ matrix.fixtures }})
-  unit_includes:
-    - ruby: '2.7.7'
-      puppet: '7'
-      fixtures: .fixtures-latest.yml
-      allow_failure: true
-    - ruby: '3.2.2'
-      puppet: '8'
-      fixtures: .fixtures-latest.yml
-      allow_failure: true
   acceptance_name: '${{ matrix.puppet }} ${{ matrix.set }} (keycloak=${{ matrix.keycloak_version }} full=${{ matrix.keycloak_full }})'
   acceptance_matrix:
     set:
-      - ---el7
       - el8
       - el9
-      - debian-11
-      - ubuntu-2004
+      - el10
+      - debian-12
+      - debian-13
       - ubuntu-2204
+      - ubuntu-2404
+      - ubuntu-2604
     puppet:
-      - puppet7
       - puppet8
     keycloak_version:
-      - '25.0.1'
+      - '26.7.5'
+      - '26.8.2'
     keycloak_full: ['no']
   acceptance_includes:
-    - set: el8
-      puppet: puppet7
-      keycloak_version: '25.0.1'
-      keycloak_full: 'yes'
-    - set: el8
+    - set: el9
       puppet: puppet8
-      keycloak_version: '25.0.1'
-      keycloak_full: 'yes'
+      keycloak_version: '26.7.5'
+      keycloak_full: 'batch1'
+    - set: el9
+      puppet: puppet8
+      keycloak_version: '26.7.5'
+      keycloak_full: 'batch2'
+    - set: el9
+      puppet: puppet8
+      keycloak_version: '26.8.2'
+      keycloak_full: 'batch1'
+    - set: el9
+      puppet: puppet8
+      keycloak_version: '26.8.2'
+      keycloak_full: 'batch2'
 .gitignore:
   paths:
     - /vagrant/.vagrant/
@@ -53,13 +53,19 @@ appveyor.yml:
 spec/acceptance/nodesets/el7.yml:
   delete: true
 spec/acceptance/nodesets/debian-11.yml:
+  delete: true
+spec/acceptance/nodesets/debian-12.yml:
   packages:
     - iproute2
-spec/acceptance/nodesets/debian-12.yml:
-  delete: true
-spec/acceptance/nodesets/ubuntu-2004.yml:
+spec/acceptance/nodesets/debian-13.yml:
   packages:
     - iproute2
 spec/acceptance/nodesets/ubuntu-2204.yml:
+  packages:
+    - iproute2
+spec/acceptance/nodesets/ubuntu-2404.yml:
+  packages:
+    - iproute2
+spec/acceptance/nodesets/ubuntu-2604.yml:
   packages:
     - iproute2

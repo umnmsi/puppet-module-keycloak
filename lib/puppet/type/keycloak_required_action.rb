@@ -9,7 +9,6 @@ Manage Keycloak required actions
 @example Enable Webauthn Register and make it default
   keycloak_required_action { 'webauthn-register on master':
     ensure       => present,
-    alias        => 'webauthn-register',
     provider_id  => 'webauthn-register',
     display_name => 'Webauthn Register',
     default      => true,
@@ -40,16 +39,9 @@ Manage Keycloak required actions
     desc 'realm'
   end
 
-  newparam(:alias, namevar: true) do
-    desc 'Alias.'
-  end
-
-  newparam(:provider_id) do
-    desc 'providerId of the required action. Default to `alias`'
+  newparam(:provider_id, namevar: true) do
+    desc 'providerId of the required action.'
     munge { |v| v.to_s }
-    defaultto do
-      @resource[:alias]
-    end
   end
 
   newproperty(:display_name) do
@@ -107,23 +99,23 @@ Manage Keycloak required actions
         %r{^((\S+) on (\S+))$},
         [
           [:name],
-          [:alias],
-          [:realm]
-        ]
+          [:provider_id],
+          [:realm],
+        ],
       ],
       [
         %r{(.*)},
         [
-          [:name]
-        ]
-      ]
+          [:name],
+        ],
+      ],
     ]
   end
 
   validate do
     required_properties = [
-      :alias,
-      :realm
+      :provider_id,
+      :realm,
     ]
     required_properties.each do |property|
       if self[property].nil?

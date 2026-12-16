@@ -168,6 +168,14 @@ Manage Keycloak clients
     desc 'backchannel.logout.url'
   end
 
+  newproperty(:backchannel_logout_session_required) do
+    desc 'backchannel.logout.session.required'
+  end
+
+  newproperty(:backchannel_logout_revoke_offline_tokens) do
+    desc 'backchannel.logout.revoke.offline.tokens'
+  end
+
   newproperty(:post_logout_redirect_uris) do
     desc 'post.logout.redirect.uris. Separate multiple values with ##.'
   end
@@ -190,6 +198,10 @@ Manage Keycloak clients
 
   newproperty(:saml_encrypt) do
     desc 'saml.encrypt'
+  end
+
+  newproperty(:saml_client_signature) do
+    desc 'saml.client.signature'
   end
 
   newproperty(:saml_assertion_signature) do
@@ -221,6 +233,49 @@ Manage Keycloak clients
     desc 'webOrigins'
   end
 
+  newproperty(:attributes) do
+    desc 'Keycloak client attributes map as described by ClientRepresentation attributes'
+
+    defaultto {}
+
+    validate do |value|
+      # rubocop:disable Style/SignalException
+      fail 'custom_properties should be a Hash' unless value.is_a? ::Hash
+
+      value.each_pair do |_k, v|
+        fail 'custom_properties does not allow Hash values' if v.is_a? ::Hash
+      end
+      # rubocop:enable Style/SignalException
+    end
+
+    def insync?(is)
+      should = @should
+      should = should[0] if should.is_a?(Array)
+      should.each_pair do |k, v|
+        return false unless is.key?(k)
+
+        case v
+        when String, TrueClass, FalseClass
+          return false if is[k].to_s != v.to_s
+        when Array
+          return false if is[k].sort != v.sort
+        end
+      end
+      true
+    end
+
+    def change_to_s(currentvalue, newvalue)
+      currentvalue = currentvalue.to_s if currentvalue != :absent
+      newvalue = newvalue.to_s
+      super(currentvalue, newvalue)
+    end
+
+    def is_to_s(currentvalue) # rubocop:disable Style/PredicateName
+      currentvalue.to_s
+    end
+    alias_method :should_to_s, :is_to_s
+  end
+
   newproperty(:login_theme) do
     desc 'login_theme'
     defaultto :absent
@@ -243,6 +298,12 @@ Manage Keycloak clients
   newproperty(:roles, array_matching: :all, parent: PuppetX::Keycloak::ArrayProperty) do
     desc 'roles'
     defaultto []
+  end
+
+  newproperty(:pkce_code_challenge_method) do
+    desc 'PKCE Code Challenge Method for OAuth 2.0 flows'
+    newvalues('S256', 'plain', :absent)
+    defaultto :absent
   end
 
   autorequire(:keycloak_client_scope) do
@@ -304,15 +365,15 @@ Manage Keycloak clients
         [
           [:name],
           [:client_id],
-          [:realm]
-        ]
+          [:realm],
+        ],
       ],
       [
         %r{(.*)},
         [
-          [:name]
-        ]
-      ]
+          [:name],
+        ],
+      ],
     ]
   end
 end

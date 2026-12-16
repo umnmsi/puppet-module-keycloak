@@ -182,7 +182,7 @@ For `keycloak_ldap_mapper` ensure the `parent_id` property is set to point to ol
 
 ### Supported Versions of Keycloak
 
-Currently this module supports Keycloak version 24.x.
+Currently this module supports Keycloak version 26.x.
 This module may work on earlier versions but this is the only version tested.
 
 | Keycloak Version | Keycloak Puppet module versions |
@@ -196,7 +196,8 @@ This module may work on earlier versions but this is the only version tested.
 | 19.x - 21.x      | 9.x                             |
 | 21.x             | 10.x                            |
 | 22.x - 24.x      | 11.x                            |
-| 25.x             | 12.x                            |
+| 25.x             | 12.x - 13.x                     |
+| 26.x             | 14.x - 15.x                     |
 | -----------------|---------------------------------|
 
 ## Usage
@@ -213,7 +214,7 @@ Install a specific version of Keycloak.
 
 ```puppet
 class { 'keycloak':
-  version => '24.0.0',
+  version => '26.8.2',
   db      => 'mariadb',
 }
 ```
@@ -588,11 +589,13 @@ The keycloak_api type can be used to define how this module's types access the K
 
  ```puppet
 keycloak_api { 'keycloak'
-  install_dir => '/opt/keycloak',
-  server     => 'http://localhost:8080/auth',
-  realm      => 'master',
-  user       => 'admin',
-  password   => 'changeme',
+  install_dir    => '/opt/keycloak',
+  server         => 'http://localhost:8080/auth',
+  realm          => 'master',
+  user           => 'admin',
+  password       => 'changeme',
+  keycloak_user  => 'keycloak',
+  keycloak_group => 'keycloak',
 }
 ```
 
@@ -603,9 +606,9 @@ The path for `install_dir` will be joined with `bin/kcadm.sh` to produce the ful
 The keycloak_required_action type can be used to define actions a user must perform during the authentication process.
 A user will not be able to complete the authentication process until these actions are complete. For instance, change a one-time password, accept T&C, etc.
 
-The name for an action is `$alias on $realm`.
+The name for an action is `$provider_id on $realm`.
 
-**Important**: actions from puppet config and from a server are matched based on a combination of alias and realm, so edition of aliases is not supported.
+**Important**: The keycloak rest api documentation uses the term `alias` which will be filled with the value of `provider_id` in this module.
 
  ```puppet
 # Minimal example
@@ -640,9 +643,12 @@ This module has been tested on:
 
 * RedHat/Rocky/AlmaLinux 8 x86_64
 * RedHat/Rocky/AlmaLinux 9 x86_64
-* Debian 11 x86_64
-* Ubuntu 20.04 x86_64
+* RedHat/Rocky/AlmaLinux 10 x86_64
+* Debian 12 x86_64
+* Debian 13 x86_64
 * Ubuntu 22.04 x86_64
+* Ubuntu 24.04 x86_64
+* Ubuntu 26.04 x86_64
 
 ## UUID Generation
 

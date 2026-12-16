@@ -10,6 +10,9 @@
 #   Defaults to true.
 # @param version
 #   Version of Keycloak to install and manage.
+# @param base_url
+#   Base URL of the Keycloak download
+#   Default refers to github.com and based on version.
 # @param package_url
 #   URL of the Keycloak download.
 #   Default is based on version.
@@ -26,6 +29,7 @@
 #   How to declare the Java class within this module
 #   The `include` value only includes the java class
 #   The `class` method defines the Java class and passes necessary parameters
+#   The `none` value will exclude Java class
 #   For RedHat base systems this defaults to `class`, other OSes default to `include`
 # @param java_package
 #   Java package name, only used when `java_declare_method` is `class`
@@ -138,8 +142,8 @@
 # @param truststore_password
 #   Truststore password.
 #   Default is `keycloak`.
-# @param proxy
-#   Type of proxy to use for Keycloak
+# @param proxy_headers
+#   How to handle proxy headers
 # @param realms
 #   Hash that is used to define keycloak_realm resources.
 #   Default is `{}`.
@@ -197,6 +201,10 @@
 #   Hash that is used to define keycloak_ldap_user_provider resources.
 # @param ldap_user_providers_merge
 #   Boolean that sets if `ldap_user_providers` should be merged from Hiera.
+# @param role_mappings
+#   Hash that is used to define keycloak_role_mapping resources.
+# @param role_mapping_merge
+#   Boolean that sets if `role_mappings` should be merged from Hiera.
 # @param with_sssd_support
 #   Boolean that determines if SSSD user provider support should be available
 # @param libunix_dbus_java_source
@@ -230,13 +238,14 @@
 #   Only necessary to set if the URL path to Keycloak is modified
 class keycloak (
   Boolean $manage_install       = true,
-  String $version               = '25.0.1',
+  String[1] $version            = '26.8.2',
   Optional[Variant[Stdlib::HTTPUrl, Stdlib::HTTPSUrl, Stdlib::Absolutepath]] $package_url= undef,
+  Variant[Stdlib::HTTPUrl, Stdlib::HTTPSUrl] $base_url = 'https://github.com/keycloak/keycloak/releases/download',
   Optional[String[1]] $package_proxy_server = undef,
   Optional[Enum['none','ftp','http','https']] $package_proxy_type = undef,
   Optional[Stdlib::Absolutepath] $install_dir = undef,
   Array[String[1]] $java_package_dependencies = [],
-  Enum['include','class'] $java_declare_method = 'class',
+  Enum['include','class','none'] $java_declare_method = 'class',
   String[1] $java_package = 'java-21-openjdk-devel',
   Stdlib::Absolutepath $java_home = '/usr/lib/jvm/java-21-openjdk',
   Stdlib::Absolutepath $java_alternative_path = '/usr/lib/jvm/java-21-openjdk/bin/java',
@@ -250,7 +259,7 @@ class keycloak (
   Optional[Stdlib::Absolutepath] $service_environment_file = undef,
   Stdlib::Filemode $conf_dir_mode = '0755',
   Boolean $conf_dir_purge = true,
-  Array $conf_dir_purge_ignore = ['cache-ispn.xml', 'README.md', 'truststore.jks'],
+  Array $conf_dir_purge_ignore = ['cache-ispn.xml', 'README.md', 'truststore.jks', 'kcadm.config'],
   Keycloak::Configs $configs = {},
   Hash[String, Variant[String[1],Boolean,Array]] $extra_configs = {},
   Variant[Stdlib::Host, Stdlib::HTTPUrl, Stdlib::HTTPSUrl, Enum['unset','UNSET']] $hostname = $facts['networking']['fqdn'],
@@ -285,7 +294,7 @@ class keycloak (
   Boolean $truststore = false,
   Hash $truststore_hosts = {},
   String $truststore_password = 'keycloak',
-  Enum['edge','reencrypt','passthrough','none','unset','UNSET'] $proxy = 'none',
+  Optional[Enum['forwarded','xforwarded']] $proxy_headers = undef,
   Hash $realms = {},
   Boolean $realms_merge = false,
   Hash $oidc_client_scopes = {},
@@ -311,6 +320,8 @@ class keycloak (
   Hash $ldap_mappers = {},
   Boolean $ldap_mappers_merge = false,
   Hash $ldap_user_providers = {},
+  Hash $role_mappings = {},
+  Boolean $role_mapping_merge = false,
   Boolean $ldap_user_providers_merge = false,
   Boolean $flow_executions_merge = false,
   Boolean $with_sssd_support = false,
@@ -333,7 +344,7 @@ class keycloak (
     fail("Unsupported osfamily: ${facts['os']['family']}, module ${module_name} only support osfamilies Debian and Redhat")
   }
 
-  $download_url = pick($package_url, "https://github.com/keycloak/keycloak/releases/download/${version}/keycloak-${version}.tar.gz")
+  $download_url = pick($package_url, "${base_url}/${version}/keycloak-${version}.tar.gz")
 
   $install_base = pick($install_dir, "/opt/keycloak-${keycloak::version}")
   $conf_dir = "${install_base}/conf"
@@ -342,6 +353,8 @@ class keycloak (
   $tmp_dir = "${install_base}/tmp"
   $providers_dir = "${install_base}/providers"
   $wrapper_path = "${keycloak::install_base}/bin/kcadm-wrapper.sh"
+  $wrapper_conf = "${conf_dir}/kcadm-wrapper.conf"
+  $login_config = "${conf_dir}/kcadm.config"
 
   $default_config = {
     'hostname' => $hostname,
@@ -359,7 +372,7 @@ class keycloak (
     'db-password' => $db_password,
     'features' => $features,
     'features-disabled' => $features_disabled,
-    'proxy' => $proxy,
+    'proxy-headers' => $proxy_headers,
   }.filter |$key, $value| { $value =~ NotUndef and ! ($value in ['unset', 'UNSET']) }
   if $truststore {
     $truststore_configs = {
@@ -391,9 +404,9 @@ class keycloak (
     }
     $wrapper_protocol = 'https'
     $wrapper_port = $config['https-port']
-    $wrapper_address = $effective_hostname
+    $wrapper_address = pick($effective_hostname, $facts['networking']['fqdn'])
     $validator_port = $config['https-port']
-    $validator_server = $effective_hostname
+    $validator_server = pick($effective_hostname, $facts['networking']['fqdn'])
     $validator_ssl = true
   }
   $wrapper_server = "${wrapper_protocol}://${wrapper_address}:${wrapper_port}${config['http-relative-path']}"
@@ -412,14 +425,22 @@ class keycloak (
     }
   }
 
-  if $java_declare_method == 'include' {
+  if $java_declare_method == 'none' {
+    package { $java_package:
+      ensure => 'installed',
+      before => Class['keycloak::install'],
+    }
+  } elsif $java_declare_method == 'include' {
     contain java
+    Class['java']
+    -> Class['keycloak::install']
   } else {
     class { 'java':
       package               => $java_package,
       java_home             => $java_home,
       java_alternative_path => $java_alternative_path,
       java_alternative      => $java_alternative,
+      before                => Class['keycloak::install'],
     }
   }
 
@@ -427,8 +448,7 @@ class keycloak (
   contain 'keycloak::config'
   contain 'keycloak::service'
 
-  Class['java']
-  -> Class['keycloak::install']
+  Class['keycloak::install']
   -> Class['keycloak::config']
   -> Class['keycloak::service']
 
